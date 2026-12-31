@@ -1,0 +1,227 @@
+# Return_Paths.txt | Maple 2023 | Return_Paths.mw
+# Global Asymptotic Stability of a Nilpotent Equilibrium in a Class of Cubic Systems
+# Section 8, Figure 1. Compute the normalized half-return on both paths at ell=16.
+# Run in a fresh Maple session as top-level input, e.g. cmaple -q < Return_Paths.txt
+# Hardware double precision. Compare 512, 1024 and 2048 steps on each of four pieces.
+# This finite grid illustrates (71). Proposition 7 uses a weighted bound for
+# every a>0 on Gamma_4 at sufficiently large ell, with no numerical threshold.
+# Use the same 1024-step values for the CSV, the curves and the two marked nodes.
+# Output: Figures/return-paths.tex and Maple/Return_Paths.csv (overwritten).
+# Outside a manuscript folder the output root is ./Draft-output/.
+
+restart:
+printf("%a\n",kernelopts(version)):
+# Corollary 3. Check both components for X=p*xi, Y=p^2*eta, tau=p*sigma.
+CheckCubicScaling:=proc()
+    local p,b,A,C,X,Y,xi,eta,dx,dy;
+    X:=p*xi; Y:=p^2*eta;
+    dx:=Y*(1+A*X^2+C*Y^2);
+    dy:=-X^3-p*X^2*Y-A*X*Y^2+b*Y^3;
+    if normal(dx/p^2-(eta+p^2*A*xi^2*eta+p^4*C*eta^3))<>0 or
+       normal(dy/p^3-(-xi^3-p^2*xi^2*eta-p^2*A*xi*eta^2+p^3*b*eta^3))<>0 then
+        error "Corollary 3 coefficient scaling failed"
+    end if;
+    return NULL
+end proc:
+CheckCubicScaling():
+
+BaseDir:="":
+for folder in [currentdir(),cat(currentdir(),"/.."),cat(currentdir(),"/Cubic System/Draft")] do
+    if FileTools:-Exists(cat(folder,"/Draft.tex")) then BaseDir:=folder; break end if
+end do:
+# If Draft.tex is absent, use a local output tree.
+if BaseDir="" then
+    BaseDir:=cat(currentdir(),"/Draft-output"):
+    if not FileTools:-Exists(BaseDir) then FileTools:-MakeDirectory(BaseDir) end if:
+end if:
+for subdir in ["Figures","Maple"] do
+    if not FileTools:-Exists(cat(BaseDir,"/",subdir)) then
+        FileTools:-MakeDirectory(cat(BaseDir,"/",subdir))
+    end if
+end do:
+
+# Section 8: cc is the path index c, sig is the branch index iota, and t=1-cc/ell.
+# Profile in mode 0 computes W_c(a), the numerical value of Ical_(eps,c)(a)/a.
+# The local accumulator J is unrelated to the frozen integral J_eps(a) in (66).
+# Four intervals in the direction of increasing x. On |x|<=2 use
+# x=sig*(1+k*sinh(v)), on either tail x=sig/v. Tabulate the
+# transformed coefficients at all RK4 nodes, including midpoints.
+Nodes:=proc(ell,cc,n,M)
+    local eps,t,j,sig,k,r,tail,v0,dv,i,v,u,z,F,H,W,beta,pos,S;
+    eps:=exp(-ell); t:=1-cc/ell;
+    for j from 0 to 3 do
+        if j<2 then sig:=-1 else sig:=1 end if;
+        k:=sqrt(eps/(3*t))*abs(sig+t)/2;
+        r:=ln((1+sqrt(1+k*k))/k);
+        if j=0 or j=3 then
+            tail:=1; dv:=-sig*0.5/n;
+            if j=0 then v0:=0. else v0:=0.5 end if;
+        else
+            tail:=0; v0:=-sig*r; dv:=2*sig*r/n
+        end if;
+        for i from 0 to 2*n do
+            v:=v0+i*dv/2;
+            if tail=1 then
+                S:=v*v; u:=1-S; z:=(sig+t*v)*v;
+                W:=-sig*u*dv
+            else
+                S:=1.; beta:=k*sinh(v);
+                u:=beta*(2+beta); z:=sig+t+sig*beta;
+                W:=sig*k*cosh(v)*u*dv
+            end if;
+            F:=u*u+eps*(u*z+z*z/(3*t));
+            pos:=1+j*(2*n+1)+i;
+            M[pos,1]:=S; M[pos,2]:=F;
+            M[pos,3]:=eps*W/2; M[pos,4]:=-2*W*S/F
+        end do
+    end do;
+    return 0
+end proc:
+# K_q(f)=1/f-2*q*R_q(f). The integral of u/f vanishes by (64).
+# Equation (65) advances h=log(q/a) from zero. At the same four RK4 stages,
+# (66) accumulates W_c(a)=-2 int u exp(h) R_q(f) dx, as in (71).
+# The exponential supplies q/a only. The cancellation precedes quadrature.
+# mode 0 returns the cancelled profile. Mode 1 returns the final log(q/a).
+Profile:=proc(a,n,M,mode)
+    local j,i,r,h,J,v,s,k1,k2,k3,k4,l1,l2,l3,l4;
+    h:=0.; J:=0.;
+    for j from 0 to 3 do
+        for i from 0 to n-1 do
+            r:=1+j*(2*n+1)+2*i;
+            s:=exp(h); v:=a*s*M[r,1]; v:=sqrt(M[r,2]+v*v)+v;
+            k1:=M[r,3]/(v*v); l1:=M[r,4]*s/v;
+            r:=r+1;
+            s:=exp(h+k1/2); v:=a*s*M[r,1]; v:=sqrt(M[r,2]+v*v)+v;
+            k2:=M[r,3]/(v*v); l2:=M[r,4]*s/v;
+            s:=exp(h+k2/2); v:=a*s*M[r,1]; v:=sqrt(M[r,2]+v*v)+v;
+            k3:=M[r,3]/(v*v); l3:=M[r,4]*s/v;
+            r:=r+1;
+            s:=exp(h+k3); v:=a*s*M[r,1]; v:=sqrt(M[r,2]+v*v)+v;
+            k4:=M[r,3]/(v*v); l4:=M[r,4]*s/v;
+            h:=h+(k1+2*k2+2*k3+k4)/6;
+            J:=J+(l1+2*l2+2*l3+l4)/6
+        end do
+    end do;
+    if mode=1 then return h end if;
+    return J
+end proc:
+Values:=proc(cc,n)
+    local M,i,L,check;
+    M:=Array(1..(8*n+4),1..4,datatype=float[8]);
+    check:=evalhf(Nodes(16.,cc,n,var(M)));
+    L:=[seq(evalhf(Profile(10.^(-8+i/20),n,var(M),0)),i=0..160)];
+    return L
+end proc:
+
+# Extra digits for subtracting the stored results do not improve the
+# hardware precision of the integration. Digits is restored on return.
+MaxGap:=proc(L1,L2)
+    local j;
+    Digits:=22;
+    return max(seq(abs(L1[j]-L2[j]),j=1..nops(L1)))
+end proc:
+# Composite RK4 quadrature of u/f on the very same transformed grid.
+# M[r,3] contains epsilon/2 and the signed step. Here ell is fixed at 16.
+IntegralResidual:=proc(M,n)
+    local s,r,j,i;
+    s:=0.;
+    for j from 0 to 3 do
+        for i from 0 to n-1 do
+            r:=1+j*(2*n+1)+2*i;
+            s:=s+(M[r,3]/M[r,2]+4*M[r+1,3]/M[r+1,2]+M[r+2,3]/M[r+2,2])/6.
+        end do
+    end do;
+    return 2.*exp(16.)*s
+end proc:
+CheckCancellation:=proc(cc,n)
+    local M,check,h,J,raw,residual;
+    Digits:=22;
+    M:=Array(1..(8*n+4),1..4,datatype=float[8]);
+    check:=evalhf(Nodes(16.,cc,n,var(M)));
+    h:=evalhf(Profile(1.e-8,n,var(M),1));
+    J:=evalhf(Profile(1.e-8,n,var(M),0));
+    raw:=2*exp(16.)*h/1.e-8;
+    residual:=evalhf(IntegralResidual(var(M),n));
+    if abs(1.e-8*(raw-J)-residual)>1.e-12 then error "cancellation check at %1, %2",cc,n end if;
+    printf("Gamma_%d n=%d a=1e-8: direct=%.12g cancelled=%.12g Q=%.12g gap=%.9g\n",
+           cc,n,raw,J,residual,raw-J)
+end proc:
+# Vector curves. The panel axes in Draft.tex have width 192 and
+# height 120. Every quadratic arc interpolates three computed nodes.
+Curve:=proc(fd,L,title)
+    local i,x,y0,y1,y2;
+    fprintf(fd,"\\def\\%s{%%\n",title);
+    for i from 1 by 2 to 159 do
+        x:=1.2*(i-1); y0:=40.+4*L[i]; y2:=40.+4*L[i+2];
+        y1:=2*(40.+4*L[i+1])-(y0+y2)/2;
+        fprintf(fd,"\\qbezier(%.2f,%.6f)(%.2f,%.6f)(%.2f,%.6f)%%\n",x,y0,x+1.2,y1,x+2.4,y2)
+    end do;
+    fprintf(fd,"}\n")
+end proc:
+# Check discrete signs only. Positions 55 and 56 correspond to j=54,55.
+# Both points use the same coordinate map as Curve. No zero is certified.
+WriteMarkers:=proc(fd,L)
+    local j,x,y;
+    fprintf(fd,"\\def\\profileMarkers{%%\n");
+    for j in [55,56] do
+        x:=1.2*(j-1); y:=40.+4*L[j];
+        fprintf(fd,"\\put(%.2f,%.6f){\\circle*{2.1}}%%\n",x,y);
+        printf("Gamma_1 marker j=%d, log10(a)=%.2f: (%.2f,%.6f)\n",j-1,-8.+(j-1)/20,x,y)
+    end do;
+    fprintf(fd,"}\n")
+end proc:
+CheckSampleSigns:=proc(cc,L,n)
+    if nops(L)<>161 then error "incomplete profile" end if;
+    if cc=1 then
+        if not (L[55]<0 and L[56]>0) then error "Gamma_1 bracket at mesh %1",n end if
+    elif cc=4 then
+        if min(op(L))<=0 then error "Gamma_4 sampled minimum at mesh %1",n end if
+    else error "unexpected path" end if;
+    return NULL
+end proc:
+RunProfiles:=proc()
+    global BaseDir,Samples;
+    local cc,coarse,fine,refined,gap,gap2,fd,i;
+    # Fixed amplitude grid log10(a)=-8+i/20, i=0,...,160. Refine the integration
+    # only. This check is not an error bound or a threshold for Proposition 7.
+    for cc in [1,4] do
+        coarse:=Values(cc,512);
+        fine:=Values(cc,1024);
+        refined:=Values(cc,2048);
+        gap:=MaxGap(coarse,fine);
+        gap2:=MaxGap(fine,refined);
+        printf("Gamma_%d: max changes 512 to 1024 = %.10g, 1024 to 2048 = %.10g\n",cc,gap,gap2);
+        printf("1024 steps/piece: min %.9g, max %.9g\n",min(op(fine)),max(op(fine)));
+        if gap>=2.e-7 or gap2>=9.e-9 then error "check the quadrature" end if;
+        CheckSampleSigns(cc,coarse,512);
+        CheckSampleSigns(cc,fine,1024);
+        CheckSampleSigns(cc,refined,2048);
+        CheckCancellation(cc,1024);
+        CheckCancellation(cc,2048);
+        Samples[cc]:=fine;
+    end do;
+    printf("Gamma_1 at -5.30 and -5.25: %.9g, %.9g\n",Samples[1][55],Samples[1][56]);
+    printf("Gamma_4 minimum over 161 nodes: %.9g (1024 steps/piece)\n",min(op(Samples[4])));
+    fd:=fopen(cat(BaseDir,"/Figures/return-paths.tex"),WRITE,TEXT);
+    try
+        fprintf(fd,"%% Generated by Maple/Return_Paths.txt.  ell = 16.\n");
+        Curve(fd,Samples[1],"curveOne");
+        Curve(fd,Samples[4],"curveFour");
+        WriteMarkers(fd,Samples[1]);
+    finally
+        fclose(fd)
+    end try;
+    # The 13 significant figures are a file format, not a certified accuracy.
+    fd:=fopen(cat(BaseDir,"/Maple/Return_Paths.csv"),WRITE,TEXT);
+    try
+        fprintf(fd,"log10_a,Gamma_1,Gamma_4\n");
+        for i from 1 to 161 do
+            fprintf(fd,"%.2f,%.13g,%.13g\n",-8.+(i-1)/20,Samples[1][i],Samples[4][i])
+        end do
+    finally
+        fclose(fd)
+    end try;
+    printf("Updated Figures/return-paths.tex and Maple/Return_Paths.csv.\n");
+    printf("DRAFT_PROFILES_OK\n")
+end proc:
+RunProfiles():

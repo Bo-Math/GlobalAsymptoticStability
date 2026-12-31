@@ -1,0 +1,664 @@
+# Poincare_Discs.txt | Maple 2023 | Poincare_Discs.mw
+# Global Asymptotic Stability of a Nilpotent Equilibrium in a Class of Cubic Systems
+# Section 8 and Appendix A, Figures A.1-A.5. Generate 19 vector EPS panels from the exact data.
+# The strip gives the boundary flow. The two interior arcs are illustrative
+# trajectories related by central symmetry, not computed separatrices.
+# Run in a fresh Maple session as top-level input, e.g. cmaple -q < Poincare_Discs.txt
+# Run Corollary1_Samples.txt first in the same folder for the joint test.
+# With a CSV, check all 50 fields before opening any panel for export.
+# VerifyDiscs() requires a valid CSV. Both runs identify the two worst IDs.
+# The separate mesh thresholds reproduce the observations reported in Section 8.
+# Output: Figures/disc-01.eps ... disc-19.eps. Existing outputs are replaced.
+# Outside a manuscript folder the output root is ./Draft-output/.
+
+restart:
+
+with(RegularChains):
+with(RegularChains:-SemiAlgebraicSetTools):
+# Digits controls conversion of exact data. DiscTrace uses hardware precision.
+Digits:=50:
+Rz:=PolynomialRing([z]):
+# Use a Draft folder if running from it, from Maple/, or from the project root.
+BaseDir:="":
+printf("%a\n",kernelopts(version)):
+for trialdir in [currentdir(),cat(currentdir(),"/.."),cat(currentdir(),"/Cubic System/Draft")] do
+    if FileTools:-Exists(cat(trialdir,"/Draft.tex")) then BaseDir:=trialdir; break end if
+end do:
+# If Draft.tex is absent, use a local output tree.
+if BaseDir="" then
+    BaseDir:=cat(currentdir(),"/Draft-output"):
+    if not FileTools:-Exists(BaseDir) then FileTools:-MakeDirectory(BaseDir) end if:
+end if:
+OutDir:=cat(BaseDir,"/Figures"):
+if not FileTools:-Exists(OutDir) then FileTools:-MakeDirectory(OutDir) end if:
+# [m,n,d,c], in the exact order of the 19 rows of Table 1.
+Data:=[
+    [10,35,50,24],
+    [21,112,36,-56],
+    [13,13,-9,1796],
+    [5,-13,-5,265],
+    [6,-20,-21,490],
+    [9,29,39,18],
+    [1632/113,6174/113,1568/113,-3087/113],
+    [8,23,28,12],
+    [7,17,17,6],
+    [4,2,0,0],
+    [12,-1,-18,2106],
+    [4,8,0,0],
+    [6,13,12,4],
+    [4,4,0,0],
+    [7,18,20,8],
+    [5,9,7,2],
+    [4,0,0,0],
+    [4,8,8,4],
+    [4,6,4,1]
+]:
+CaseNames:=["1","1","2","3","3","4L","4L","4M","4R","4R","5","5","6","6","7-","7+","7+","8","9"]:
+Classes:=[1,2,6,3,4,1,2,1,1,2,5,2,1,2,1,1,2,1,1]:
+# Independent reference for the ordered type check, in increasing slope order.
+Expected:=[
+    ["S1","U1","S1","U1"],
+    ["S1","U1","S1*","U1"],
+    [],
+    ["S1","U1"],
+    ["S1*","U1"],
+    ["SN2","S1","U1"],
+    ["SN2","S1*","U1"],
+    ["S1","SN2","U1"],
+    ["S1","U1","SN2"],
+    ["S1","U1","H2"],
+    ["SN2"],
+    ["H2"],
+    ["SN2","SN2"],
+    ["SN2","H2"],
+    ["S3","U1"],
+    ["S1","U3"],
+    ["S1*","Ud3"],
+    [],
+    ["SN4"]
+]:
+
+# 1. Exact data and equilibria at infinity
+
+# Check the complete export, including the displayed decimals, without
+# evaluating input strings. Use the exact tuples for every calculation.
+CheckSampleCSV:=proc(path::string)
+    global Data,CaseNames,Classes,Expected;
+    local fd,id,line0,row,j,types,exact,rr,orders,header,groups,branches,
+          m,n,d,c,beta,t,abc,r,x,y,vals,k,offset,v;
+    groups:=["C1|C2","C2","C1|C2|C3|C4|C5|C6","C1|C2|C3|C4|C5|C6",
+             "C1|C2|C3|C4","C1|C2","C2","C1","C1|C2","C2",
+             "C1|C2|C3|C4|C5|C6","C1|C2","C1|C2","C2","C1","C1","C2","C1","C1"];
+    branches:=["o","s","P","o","s","o","s","o","o","Z","o","Z","o","Z","o","o","Z","P","o"];
+    header:="id,Yang_case,sample_condition,admissible_conditions,branch,N,A,B,C,finite_equilibrium";
+    for j to 4 do
+        header:=cat(header,sprintf(",type%d,mF%d,mg%d,r%d,xplus%d,yplus%d,xminus%d,yminus%d",j,j,j,j,j,j,j,j))
+    end do;
+    header:=cat(header,",m_exact,n_exact,d_exact,c_exact,z1_exact,z2_exact,z3_exact,z4_exact");
+    fd:=fopen(path,READ,TEXT);
+    try
+        if readline(fd)<>header then error "Wrong sample header in %1",path end if;
+        for id to nops(Data) do
+            line0:=readline(fd);
+            if line0=0 then error "Missing sample ID %1",id end if;
+            row:=StringTools:-Split(line0,",");
+            if nops(row)<>50 then error "Bad CSV field count at ID %1",id end if;
+            if row[1..3]<>[sprintf("%d",id),CaseNames[id],cat("C",Classes[id])] then
+                error "ID, root case or parameter class mismatch at ID %1",id
+            end if;
+            if row[4..5]<>[groups[id],branches[id]] or row[10]<>"stable_nilpotent_focus_at_origin" then
+                error "Class list, branch or focus mismatch at ID %1",id
+            end if;
+            m,n,d,c:=op(Data[id]);
+            beta:=surd(d,3); t:=2/(m+sqrt(m^2+4*beta^2));
+            abc:=[n*t^2/2,beta*t,c*t^4];
+            if row[7..9]<>[seq(sprintf("%.30g",evalf(v)),v in abc)] then
+                error "Parameter mismatch at ID %1",id
+            end if;
+            exact:=[seq(sprintf("%a",Data[id][j]),j=1..4)];
+            if row[43..46]<>exact then error "Exact tuple mismatch at ID %1",id end if;
+            types:=[op(Expected[id]),""$(4-nops(Expected[id]))];
+            if row[6]<>sprintf("%d",2*nops(Expected[id])) or
+               [seq(row[11+8*j],j=0..3)]<>types then
+                error "N or ordered portrait mismatch at ID %1",id
+            end if;
+            # Recompute the orders at the real slopes, including shared roots.
+            rr:=TableRoots(id);
+            if [seq(v[4],v in rr)]<>Expected[id] then error "Recomputed types at ID %1",id end if;
+            for j to 4 do
+                if j<=nops(rr) then v:=rr[j][5] else v:="" end if;
+                if row[46+j]<>v then error "Exact z mismatch at ID %1 slot %2",id,j end if;
+                offset:=14+8*(j-1);
+                if j<=nops(rr) then
+                    orders:=[sprintf("%d",rr[j][2]),sprintf("%d",rr[j][3])];
+                    r:=evalf(t*rr[j][1]); y:=evalf(1/sqrt(1+r^2)); x:=evalf(r*y);
+                    vals:=[seq(sprintf("%.30g",v),v in [r,x,y,-x,-y])]
+                else
+                    orders:=["",""]; vals:=[""$5]
+                end if;
+                if row[offset..offset+4]<>vals then error "Slope or antipodes at ID %1, slot %2",id,j end if;
+                if row[12+8*(j-1)..13+8*(j-1)]<>orders then
+                    error "Multiplicity mismatch at ID %1, slope slot %2",id,j
+                end if
+            end do
+        end do;
+        if readline(fd)<>0 then error "Unexpected extra sample row in %1",path end if
+    finally
+        fclose(fd)
+    end try;
+    printf("Matched %d exact tuples and all 50 fields per row in %s.\n",nops(Data),path);
+    return true
+end proc:
+
+pol:=proc(f) local h;
+    h:=normal(f);
+    if not type(denom(h),posint) then error "nonpositive denominator" end if;
+    return numer(h)
+end proc:
+mid:=proc(B0,R0)
+    local V;
+    V:=rhs(BoxValues(B0,R0)[1]);
+    if type(V,list) then return (V[1]+V[2])/2 else return V end if
+end proc:
+# Images in the Poincare disc are obtained only after testing exact roots.
+# Root record = [unscaled slope, order in F, order in g, type code].
+TypeCode := proc(mult,j,axis,side,trans)
+    if axis then
+        if mult=3 then return "Ud3" else return "H2" end if
+    elif j>0 then
+        if mult<>1 or side<>-1 then error "unexpected common root" end if;
+        # The leading transverse sign is sign(g^(j))*(-sign(F'))^j.
+        if trans*(-side)^j<>1 then error "unexpected transverse sign" end if;
+        return "S1*"
+    elif trans<>1 then error "nonpositive transverse eigenvalue"
+    elif irem(mult,2)=0 then return cat("SN",mult)
+    elif side<0 then return cat("S",mult)
+    else return cat("U",mult)
+    end if
+end proc:
+AtRoot := proc(f,bx)
+    global z,Rz;
+    local h,j,v;
+    h:=f; j:=0;
+    while h<>0 do
+        v:=SignAtBox(pol(h),bx,Rz);
+        if v<>0 then return [j,v] end if;
+        h:=diff(h,z); j:=j+1
+    end do;
+    error "unexpected zero polynomial"
+end proc:
+RationalRows := proc(tup)
+    global z,Rz;
+    local m,n,d,c,f,g,f0,boxes,bx,bs,res,ff,gg,axis,v,kind;
+    m,n,d,c:=op(tup);
+    f:=z^4+m*z^3+n*z^2+d*z+c;
+    g:=z^3+m*z^2+n*z/2+d;
+    f0:=pol(normal(f/gcd(f,diff(f,z))));
+    boxes:=RegularChains:-SamplePoints([f0],[],[],[],Rz);
+    if nops(boxes)<>sturm(f0,z,-infinity,infinity) then error "root count" end if;
+    res:=[];
+    for bx in boxes do
+        bs:=RefineBox(bx,10^(-42),Rz);
+        ff:=AtRoot(f,bs); gg:=AtRoot(g,bs);
+        axis:=evalb(d=0 and c=0 and SignAtBox(z,bs,Rz)=0);
+        kind:=TypeCode(ff[1],gg[1],axis,ff[2],gg[2]);
+        v:=mid(bs,Rz);
+        res:=[op(res),[v,ff[1],gg[1],kind]]
+    end do;
+    return sort(res,(a,b)->evalb(a[1]<b[1]))
+end proc:
+# Reconstruct the factorization in Table 1 independently of the sampler.
+# The list gives each distinct real z with its multiplicity in F0.
+PrintedRoots:=table([
+    6=[[-3,2],[-2,1],[-1,1]], 7=[[-7,2],[-1,1],[63/113,1]],
+    8=[[-3,1],[-2,2],[-1,1]], 9=[[-3,1],[-2,1],[-1,2]],
+    10=[[-2-sqrt(2),1],[-2+sqrt(2),1],[0,2]], 11=[[-9,2]], 12=[[0,2]],
+    13=[[-2,2],[-1,2]], 14=[[-2,2],[0,2]], 15=[[-2,3],[-1,1]],
+    16=[[-2,1],[-1,3]], 17=[[-4,1],[0,3]], 18=[], 19=[[-1,4]]
+]):
+# The coefficients and exact derivatives determine the plotted labels.
+AtAlgebraic:=proc(P,v)
+    global z;
+    local h,j,s;
+    h:=P;
+    for j from 0 to degree(P,z) do
+        s:=signum(simplify(eval(h,z=v)));
+        if s=1 or s=-1 then return [j,s] end if;
+        if s<>0 then error "undecided sign" end if;
+        h:=diff(h,z)
+    end do;
+    error "unexpected zero"
+end proc:
+TableRoots:=proc(id)
+    global Data,PrintedRoots,z;
+    local m,n,d,c,f,g,roots,out,h,v,k,label0,lastv,product0,ff,gg,kind,j;
+    m,n,d,c:=op(Data[id]);
+    f:=z^4+m*z^3+n*z^2+d*z+c; g:=z^3+m*z^2+n*z/2+d;
+    out:=[];
+    if id<=5 then
+        if discrim(f,z)=0 then error "expected simple roots" end if;
+        roots:=RationalRows(Data[id]);
+        for h in roots do
+            v:=h[1]; k:=round(v);
+            if abs(v-k)<10^(-20) and eval(f,z=k)=0 then
+                label0:=sprintf("%d",k); v:=k
+            else
+                k:=floor(v);
+                if eval(f,z=k)*eval(f,z=k+1)=0 or sturm(f,z,k,k+1)<>1 or
+                   min(v-k,k+1-v)<=10^(-20) then error "unverified simple interval" end if;
+                label0:=sprintf("zeta(%d)",k)
+            end if;
+            out:=[op(out),[v,op(2..4,h),label0]]
+        end do;
+        return out
+    end if;
+    if id=11 then product0:=(z-3)^2+17
+    elif id=12 then product0:=(z+2)^2+4
+    elif id=18 then product0:=((z+1)^2+1)^2
+    else product0:=1 end if;
+    for h in PrintedRoots[id] do
+        v,j:=op(h);
+        if nops(out)>0 and signum(simplify(v-lastv))<>1 then error "root order %1",id end if;
+        lastv:=v;
+        product0:=product0*(z-v)^j;
+        ff:=AtAlgebraic(f,v); gg:=AtAlgebraic(g,v);
+        if ff[1]<>j then error "quartic exponent %1",id end if;
+        kind:=TypeCode(j,gg[1],evalb(d=0 and c=0 and v=0),ff[2],gg[2]);
+        if type(v,rational) then label0:=sprintf("%a",v)
+        elif id=10 and signum(v+2)=-1 then label0:="-2-sqrt(2)"
+        elif id=10 and signum(v+2)=1 then label0:="-2+sqrt(2)"
+        else error "unexpected radical" end if;
+        out:=[op(out),[v,j,gg[1],kind,label0]]
+    end do;
+    if simplify(expand(product0-f))<>0 then error "Table 1 product mismatch %1",id end if;
+    return out
+end proc:
+GetData:=proc(id)
+    global Data,Expected;
+    local m,n,d,c,beta,t,orig,rr,h;
+    m,n,d,c:=op(Data[id]);
+    beta:=surd(d,3);
+    t:=2/(m+sqrt(m^2+4*beta^2));
+    # The sample scale t denotes t_sc in Sections 7.3 and 8. Project r=t*z after the exact root tests.
+    orig:=[n*t^2/2,beta*t,c*t^4];
+    rr:=TableRoots(id);
+    if [seq(h[4],h in rr)]<>Expected[id] then error "Table 1 mismatch at %1",id end if;
+    return orig,[seq([evalf(t*h[1]),h[4],h[2]],h in rr)]
+end proc:
+
+# 2. Compactified flow and numerical integration
+
+# D=1-x^2-y^2, P=y*(D+a*x^2+c*y^2), Q=-x^3-p*x^2*y-a*x*y^2-b^3*y^3.
+# Advance in disc time. The sign of h selects the integration direction.
+# T stores x,y and arc length. With hfarrays this loop runs in hardware floats.
+# Plotting cutoff only. On the forward arc cut2 is the squared disc radius.
+# Theorem 2 gives the behavior inside the omitted neighborhood of the focus.
+DiscTrace:=proc(a,b,c,x0,y0,dir,ds,T,cut2)
+    local x,y,p,bb,j,l,u,v,P,Q,R,dx,dy,k1,k2,k3,k4,k5,k6,h,
+          vx,vy,L,rad,speed;
+    p:=1.0-b*b; bb:=b*b*b; x:=x0; y:=y0; L:=0.;
+    T[1,1]:=x; T[1,2]:=y; T[1,3]:=L;
+    for j from 2 to 85000 do
+        u:=x; v:=y;
+        for l to 4 do
+            P:=v*(1.0-u*u-v*v+a*u*u+c*v*v);
+            Q:=-u*u*u-p*u*u*v-a*u*v*v-bb*v*v*v;
+            R:=u*P+v*Q;
+            dx:=P-u*R; dy:=Q-v*R;
+            if l=1 then
+                speed:=sqrt(dx*dx+dy*dy);
+                if speed<1.0e-13 then return j-1 end if;
+                h:=dir*min(ds/speed,ds*52.0);
+                k1:=h*dx; k2:=h*dy;
+                u:=x+0.5*k1; v:=y+0.5*k2
+            elif l=2 then
+                k3:=h*dx; k4:=h*dy;
+                u:=x+0.5*k3; v:=y+0.5*k4
+            elif l=3 then
+                k5:=h*dx; k6:=h*dy;
+                u:=x+k5; v:=y+k6
+            else
+                vx:=(k1+2.0*k3+2.0*k5+h*dx)/6.0;
+                vy:=(k2+2.0*k4+2.0*k6+h*dy)/6.0
+            end if
+        end do;
+        x:=x+vx; y:=y+vy;
+        rad:=x*x+y*y;
+        if rad>=1. then return -1 end if;
+        L:=L+sqrt(vx*vx+vy*vy);
+        T[j,1]:=x; T[j,2]:=y; T[j,3]:=L;
+        if (dir<0 and rad>0.98506) or (dir>0 and rad<cut2) or
+            L>17.5 then return j end if
+    end do;
+    return -2
+end proc:
+Track:=proc(abc,x,y,sg,ds,cut2:=0.0144)
+    global Work;
+    local j,n,V,AA,BB,CC;
+    AA,BB,CC:=op(evalf(abc));
+    V:=eval(Work);
+    n:=round(evalhf(DiscTrace(AA,BB,CC,x,y,sg,ds,var(V),cut2)));
+    if n<2 then error "disc integration failure %1",n end if;
+    return [seq([V[j,1],V[j,2],V[j,3]],j=1..n)]
+end proc:
+Work:=Array(1..85000,1..3,datatype=float[8]):
+
+# 3. Vector symbols and boundary orientation
+
+# Vector primitives. Disc radius is 108 PostScript points. No raster layers.
+HeaderPS:=proc(fd,id)
+    global CaseNames,Classes;
+    fprintf(fd,"%%!PS-Adobe-3.0 EPSF-3.0\n%%%%BoundingBox: 0 0 232 252\n");
+    fprintf(fd,"%%%%Title: Poincare disc - ID %02d, case %s, C%d\n",id,CaseNames[id],Classes[id]);
+    fprintf(fd,"%%%%Creator: Maple - Draft, Table 1\n%%%%Pages: 1\n%%%%EndComments\n");
+    fprintf(fd,"gsave 64 dict begin 1 setlinecap 1 setlinejoin\n");
+    fprintf(fd,"/m {moveto} bind def /l {lineto} bind def /n {newpath} bind def /s {stroke} bind def /f {closepath fill} bind def /w {setlinewidth} bind def\n");
+    fprintf(fd,"/ink {0 setgray} def /rust {0.781 0.263 0.083 setrgbcolor} def /white {1 setgray} def /blue {0.110 0.285 0.572 setrgbcolor} def\n");
+    fprintf(fd,"/circ {n 0 0 108 0 360 arc closepath} def\n");
+    fprintf(fd,"/arr {gsave translate rotate dup scale n 0.62 0 m -0.5 0.36 l -0.30 0 l -0.5 -0.36 l f grestore} def\n");
+    fprintf(fd,"/shortarrow {gsave 112.9 0 translate rotate 0.78 w n -3.2 0 m 1.0 0 l s 4.65 0 0.38 0 arr grestore} def\n");
+    fprintf(fd,"/dot {n 0 0 2.64 0 360 arc closepath} def\n");
+    fprintf(fd,"/dia {n -3.30 0 m 0 3.30 l 3.30 0 l 0 -3.30 l closepath} def\n");
+    fprintf(fd,"/sq {n -2.40 -2.40 m 2.40 -2.40 l 2.40 2.40 l -2.40 2.40 l closepath} def\n");
+    fprintf(fd,"/sd {white 1.2 w dia s rust dia fill} def /ss {sd white n -1.42 0 m 0 1.42 l 1.42 0 l 0 -1.42 l f} def\n");
+    fprintf(fd,"/un {white 1.1 w dot s blue dot fill} def /ud {un white n 0 0 1.48 0 360 arc fill blue n 0 0 0.75 0 360 arc fill} def\n");
+    fprintf(fd,"/sn {white 1.7 w dot s dot fill ink 0.87 w dot s n 0 0 2.64 90 270 arc f} def\n");
+    fprintf(fd,"/hs {white 1.9 w sq s sq fill ink 1.05 w sq s} def\n");
+    fprintf(fd,"/textat {dup stringwidth pop -2 div 0 rmoveto show} def\n");
+    fprintf(fd,"116 136 translate gsave circ clip 0.74 setgray 0.37 w [2.4 2.8] 0 setdash n -108 0 m 108 0 l 0 -108 m 0 108 l s [] 0 setdash\n")
+end proc:
+# Emit a marker by local type, independent of coordinates.
+Glyph:=proc(h)
+    if h="S1*" then return "ss"
+    elif h="H2" then return "hs"
+    elif h="Ud3" then return "ud"
+    elif h="SN2" or h="SN4" then return "sn"
+    elif h="S1" or h="S3" then return "sd"
+    else return "un" end if
+end proc:
+# Circumradius of the visible ink in PostScript points, before enlargement.
+MarkRadius:=proc(h)
+    local sym;
+    sym:=Glyph(h);
+    if sym="ss" or sym="sd" then return 3.30
+    elif sym="sn" then return 3.075
+    elif sym="hs" then return 4.14
+    else return 2.64 end if
+end proc:
+# Preserve centres exactly. Limit the enlargement on the shortest arcs.
+# Place each arrow in the free part of its arc, beyond both marker halos.
+Rim:=proc(fd,rr)
+    local M,i,j,k,h,x,y,theta,theta2,angle0,angles,arc0,num,sz,dr,pi0,
+          sizes,radii,right0,limit0,dist0,factor0,leftPad,rightPad;
+    pi0:=evalf(Pi); M:=nops(rr);
+    angles:=[seq(pi0/2-arctan(h[1]),h in rr)];
+    fprintf(fd,"grestore ink 1.02 w circ s\n");
+    if M=0 then
+        for i to 8 do
+            fprintf(fd,"gsave %.6f rotate 5.6 -90 108 0 arr grestore\n",22.5+45*i)
+        end do
+    else
+        radii:=[seq(MarkRadius(h[2]),h in rr)];
+        sizes:=[1.15$M];
+        for i to M do
+            right0:=irem(i,M)+1;
+            arc0:=angles[i]-angles[right0];
+            if i=M then arc0:=arc0+pi0 end if;
+            dist0:=216*sin(arc0/2);
+            limit0:=(dist0-1.62)/(radii[i]+radii[right0]);
+            sizes[i]:=min(sizes[i],limit0);
+            sizes[right0]:=min(sizes[right0],limit0)
+        end do;
+        if min(op(sizes))<0.98 then error "check marker spacing" end if;
+        dr:=1;
+        for i to M do
+            theta:=angles[i];
+            if i=M then theta2:=angles[1]-pi0 else theta2:=angles[i+1] end if;
+            dr:=dr*(-1)^rr[i][3];
+            right0:=irem(i,M)+1;
+            leftPad:=arcsin((radii[i]*sizes[i]+0.85)/108);
+            rightPad:=arcsin((radii[right0]*sizes[right0]+0.85)/108);
+            # Keep short-arc arrows clear of the two symbols, on the same radial bisector.
+            if 108*(theta-theta2-leftPad-rightPad)<5.85 then
+                angle0:=90*(theta+theta2)/pi0;
+                fprintf(fd,"gsave %.6f rotate %d shortarrow 180 rotate %d shortarrow grestore\n",angle0,-90*dr,-90*dr);
+                next
+            end if;
+            theta:=theta-leftPad;
+            arc0:=theta-theta2-rightPad;
+            num:=max(1,round(arc0/1.26));
+            sz:=min(5.8,108*arc0/(1.32*num));
+            for j to num do
+                angle0:=theta-arc0*(j-0.5)/num;
+                fprintf(fd,"gsave %.6f rotate %.3f %d 108 0 arr %.3f %d -108 0 arr grestore\n",180*angle0/pi0,sz,-90*dr,sz,90*dr)
+            end do
+        end do;
+        for i to M do
+            x:=108*cos(angles[i]); y:=108*sin(angles[i]);
+            factor0:=sizes[i];
+            for k in [1,-1] do
+                fprintf(fd,"gsave %.5f %.5f translate %.5f dup scale %s grestore\n",k*x,k*y,factor0,Glyph(rr[i][2]))
+            end do
+        end do
+    end if;
+    fprintf(fd,"white n 0 0 3.38 0 360 arc fill 0.76 0.055 0.135 setrgbcolor n 0 0 2.60 0 360 arc fill\n")
+end proc:
+
+# Upper semicircle from left to right in increasing X/Y. The arrows use
+# the exact quartic orders. The label spacing is schematic, not angular.
+Strip:=proc(fd,rr)
+    local M,i,X0,gap,dr,h,typ,label0,ex;
+    M:=nops(rr);
+    fprintf(fd,"gsave 0 -125 translate ink\n");
+    if M=0 then
+        fprintf(fd,"/Times-Italic findfont 10.5 scalefont setfont 0 -3.2 m (Repelling periodic orbit) textat\n")
+    else
+        gap:=min(54.,191./M);
+        dr:=1;
+        for i from 0 to M do
+            X0:=(i-M/2)*gap;
+            fprintf(fd,"gsave %.3f 0 translate ink 0.68 w n -9 0 m 9 0 l s 5.0 %d %d 0 arr grestore\n",X0,90*(1-dr),dr*7);
+            if i=M then break end if;
+            h:=rr[i+1]; typ:=h[2];
+            if typ="SN2" or typ="SN4" then label0:="SN" else label0:=substring(typ,1..1) end if;
+            ex:="";
+            if typ="S1*" then ex:="*" elif typ="Ud3" then ex:="d" end if;
+            fprintf(fd,"gsave %.3f 0 translate ink /Times-Roman findfont 11 scalefont setfont (%s) stringwidth pop 3.6 add -2 div -3.5 m (%s) show\n",X0+gap/2,label0,label0);
+            fprintf(fd,"gsave 0.30 -2.1 rmoveto /Times-Roman findfont 7.6 scalefont setfont (%d) show grestore\n",h[3]);
+            if ex<>"" then fprintf(fd,"0.30 3.9 rmoveto /Times-Roman findfont 7.6 scalefont setfont (%s) show\n",ex) end if;
+            fprintf(fd,"grestore\n");
+            dr:=dr*(-1)^h[3]
+        end do
+    end if;
+    fprintf(fd,"grestore end grestore showpage\n%%%%EOF\n")
+end proc:
+
+# 4. Trajectory selection and convergence check
+
+# Join backward and forward branches with strictly increasing time.
+Through:=proc(abc,x,y,ds)
+    local fwd,rev,n,i;
+    fwd:=Track(abc,x,y,1,ds);
+    rev:=Track(abc,x,y,-1,ds);
+    n:=nops(rev);
+    return [seq([rev[i][1],rev[i][2],-rev[i][3]],i=n..2,-1),op(fwd)]
+end proc:
+# Disc centre and boundary are reserved for the equilibrium symbols.
+DrawSegment:=proc(fd,pts,mirror)
+    local i,L0,angle0,xi,yi,N0,first1,q,SZ;
+    first1:=1; N0:=nops(pts);
+    while first1<N0 and pts[first1][1]^2+pts[first1][2]^2>0.96432 do first1:=first1+1 end do;
+    if mirror then
+        for i from first1 to N0 do
+            if pts[i][3]-pts[first1][3]>=3.45 then N0:=i;break end if
+        end do
+    end if;
+    fprintf(fd,"gsave %d rotate ink 0.68 w ",`if`(mirror,180,0));
+    fprintf(fd,"n %.4f %.4f m\n",108*pts[first1][1],108*pts[first1][2]);
+    for i from first1+2 by 2 to N0 do
+        fprintf(fd,"%.4f %.4f l\n",108*pts[i][1],108*pts[i][2]);
+        if irem(i-first1,1200)=0 then
+            fprintf(fd,"s n %.4f %.4f m\n",108*pts[i][1],108*pts[i][2])
+        end if
+    end do;
+    fprintf(fd,"%.4f %.4f l s ink\n",108*pts[N0][1],108*pts[N0][2]);
+    L0:=pts[first1][3]+0.53;
+    for i from first1+1 to N0-1 do
+        if pts[i][3]>=L0 or i=N0-1 then
+            q:=pts[i][1]^2+pts[i][2]^2;
+            if i<>N0-1 and (q>0.902 or pts[N0][3]-pts[i][3]<0.46 or (q<0.22 and abs(pts[i][2])<0.073)) then next end if;
+            xi:=pts[i+1][1]-pts[i-1][1]; yi:=pts[i+1][2]-pts[i-1][2];
+            angle0:=evalf(180*arctan(yi,xi)/Pi);
+            SZ:=min(5.65,4.35+5*q);
+            fprintf(fd,"%.3f %.5f %.4f %.4f arr\n",SZ,angle0,108*pts[i][1],108*pts[i][2]);
+            L0:=pts[i][3]+1.63
+        end if
+    end do;
+    fprintf(fd,"grestore\n")
+end proc:
+
+# At a horizontal crossing v'=-u^3 is nonzero. Interpolate u as a function
+# of v with its endpoint slopes to avoid linear chord bias at the sharp turns.
+UVslope:=proc(abc,u,v)
+    local A,B,C,P,Q,G;
+    A,B,C:=op(evalf(abc));
+    P:=v*(1-u^2-v^2+A*u^2+C*v^2);
+    Q:=-u^3-(1-B^2)*u^2*v-A*u*v^2-B^3*v^3;
+    G:=u*P+v*Q;
+    return (P-u*G)/(Q-v*G)
+end proc:
+AtHorizontal:=proc(abc,u0,v0,u1,v1)
+    local dv,q,m0,m1;
+    dv:=v1-v0; q:=-v0/dv;
+    m0:=UVslope(abc,u0,v0); m1:=UVslope(abc,u1,v1);
+    return (1-q)^2*((1+2*q)*u0+q*dv*m0)+q^2*((3-2*q)*u1+(q-1)*dv*m1)
+end proc:
+# Record the first four forward intersections with the horizontal diameter.
+Crossings:=proc(abc,T)
+    local j,v0,v1,u0,u1,L;
+    L:=[];
+    for j from 2 to nops(T) do
+        if T[j-1][3]<0 then next end if;
+        v0:=T[j-1][2]; v1:=T[j][2];
+        if v0*v1<=0 and v0<>0 then
+            u0:=T[j-1][1]; u1:=T[j][1];
+            L:=[op(L),AtHorizontal(abc,u0,v0,u1,v1)];
+            if nops(L)=4 then return L end if
+        end if
+    end do;
+    error "missing intersection"
+end proc:
+# Follow one long segment and a shorter portion of the antipodal orbit.
+# Theorem 2 gives convergence to the focus, independently of the cutoff.
+# No slope or r1=0: integrate both ways from (0,0.978). Otherwise
+# start at (r1,1)/sqrt(1+r1^2+(1/25)^2) and integrate forward.
+GlobalTrack:=proc(abc,rr,ds)
+    local dx,dn;
+    if nops(rr)=0 or rr[1][1]=0 then
+        return Through(abc,0.,0.978,ds)
+    end if;
+    dx:=rr[1][1]; dn:=sqrt(1+dx^2+(1/25)^2);
+    return Track(abc,dx/dn,1/dn,1,ds)
+end proc:
+CheckTrack:=proc(abc,rr,id)
+    local fine,j,C0,C1,C2,g1,g2;
+    C0:=Crossings(abc,GlobalTrack(abc,rr,0.0025));
+    fine:=GlobalTrack(abc,rr,0.00125);
+    C1:=Crossings(abc,fine);
+    C2:=Crossings(abc,GlobalTrack(abc,rr,0.000625));
+    g1:=max(seq(abs(C0[j]-C1[j]),j=1..4));
+    g2:=max(seq(abs(C1[j]-C2[j]),j=1..4));
+    if g1>4.90e-10 then error "first mesh change above 4.90e-10 at ID %1: %2",id,g1 end if;
+    if g2>3.06e-11 then error "second mesh change above 3.06e-11 at ID %1: %2",id,g2 end if;
+    # Exclude an earlier length stop on any of the 19 plotted forward arcs.
+    if fine[-1][1]^2+fine[-1][2]^2>=0.0144 then
+        error "ID %1 did not reach the plotting cutoff",id
+    end if;
+    return fine,g1,g2
+end proc:
+SampleFile:=proc()
+    global BaseDir;
+    local path;
+    path:=cat(currentdir(),"/Corollary1_Samples.csv");
+    if FileTools:-Exists(path) then return path end if;
+    return cat(BaseDir,"/Maple/Corollary1_Samples.csv")
+end proc:
+# Index by Table 1 ID. Report all ties, with separate bounds at the two refinements.
+MeshSummary:=proc(gaps)
+    local j,id,peak,ids,peaks;
+    if nops(gaps)<>19 then error "missing mesh comparison" end if;
+    peaks:=[];
+    for j to 2 do
+        peak:=max(seq(gaps[id][j],id=1..19));
+        ids:=select(k->evalb(gaps[k][j]=peak),[seq(id,id=1..19)]);
+        printf("76 crossings, refinement %d: maximum change %.10g, ID(s) %a\n",j,peak,ids);
+        peaks:=[op(peaks),peak]
+    end do;
+    return peaks
+end proc:
+VerifyDiscs:=proc()
+    local id,abc,rr,fine,g1,g2,gaps;
+    CheckSampleCSV(SampleFile());
+    gaps:=[];
+    for id to 19 do
+        abc,rr:=GetData(id);
+        fine,g1,g2:=CheckTrack(abc,rr,id);
+        gaps:=[op(gaps),[g1,g2]]
+    end do;
+    return MeshSummary(gaps)
+end proc:
+DrawOrbits:=proc(fd,abc,rr,id)
+    local fine,g1,g2;
+    fine,g1,g2:=CheckTrack(abc,rr,id);
+    printf("ID %02d   crossing discrepancies %.6g, %.6g\n",id,g1,g2);
+    DrawSegment(fd,fine,false);
+    DrawSegment(fd,fine,true);
+    return g1,g2
+end proc:
+
+# 5. Export the portraits
+
+MakeDisc:=proc(id::posint)
+    global OutDir;
+    local abc,rr,fd,filename,g1,g2;
+    if id>19 then error "Choose a Table 1 ID between 1 and 19" end if;
+    abc,rr:=GetData(id);
+    filename:=cat(OutDir,sprintf("/disc-%02d.eps",id));
+    fd:=fopen(filename,WRITE,TEXT);
+    try
+        HeaderPS(fd,id);
+        g1,g2:=DrawOrbits(fd,abc,rr,id);
+        Rim(fd,rr);
+        Strip(fd,rr)
+    finally
+        fclose(fd)
+    end try;
+    printf("ID %02d  N=%d   %s\n",id,2*nops(rr),filename);
+    return g1,g2
+end proc:
+
+# Check a companion CSV before opening any panel for writing. The embedded
+# tuples still allow an independent run in a folder without any sample file.
+MakeDiscs:=proc()
+    global BaseDir,Data,CaseNames,Classes,Expected;
+    local csvpath,sampleID,g1,g2,gaps,joint;
+    if [nops(Data),nops(CaseNames),nops(Classes),nops(Expected)]<>[19$4] then
+        error "Expected 19 entries in each Table 1 list"
+    end if;
+    csvpath:=SampleFile();
+    joint:=FileTools:-Exists(csvpath);
+    if joint then
+        CheckSampleCSV(csvpath)
+    else
+        printf("No sample CSV found. Using the embedded Table 1 data.\n")
+    end if;
+    gaps:=[];
+    for sampleID to nops(Data) do
+        g1,g2:=MakeDisc(sampleID);
+        gaps:=[op(gaps),[g1,g2]]
+    end do;
+    MeshSummary(gaps);
+    printf("All 19 plotted forward arcs reached disc radius below 0.12.\n");
+    if joint then printf("DRAFT_DISCS_OK\n") else printf("DRAFT_DISCS_STANDALONE\n") end if
+end proc:
+MakeDiscs():

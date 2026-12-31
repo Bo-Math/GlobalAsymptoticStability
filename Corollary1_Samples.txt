@@ -1,0 +1,700 @@
+# Corollary1_Samples.txt | Maple 2023 | Corollary1_Samples.mw
+# Global Asymptotic Stability of a Nilpotent Equilibrium in a Class of Cubic Systems
+# Corollary 1 and Table 1. The 19 IDs also label Figures A.1-A.5 in Appendix A.
+# See the shared-root calculation in README-Maple.md for CheckSharedOrders().
+# Run in a fresh Maple session as top-level input, e.g. cmaple -q < Corollary1_Samples.txt
+# Writes Corollary1_Samples.csv in the working directory, replacing any previous copy.
+# Run Poincare_Discs.txt next in a fresh session in that directory.
+# RunSamples("fixed") replays the 19 published tuples. To repeat the
+# parameter search for IDs 01-05 use RunSamples("select") instead.
+# Both modes isolate simple roots and factor the remaining quartics exactly.
+
+restart:
+
+with(RegularChains):
+with(RegularChains:-SemiAlgebraicSetTools):
+# SamplePoints and SignAtBox use exact data. Digits controls display calculations.
+Digits := 50:
+Ru := PolynomialRing([u]):
+Rz := PolynomialRing([z]):
+printf("%a\n",kernelopts(version)):
+
+# 1. Rational slices for all nine quartic cases
+
+spec := [
+  [1,1,0,0,10,35,50,23,26,1],  # 1
+  [1,2,0,1,21,112,36,-100,0,1],  # 2
+  [2,6,0,0,13,13,-9,1782,1810,1],  # 3
+  [3,3,0,0,5,-13,-5,230,300,1],  # 4
+  [3,4,0,1,6,-20,-21,0,900,1],  # 5
+  [4,1,-1,0,9,29,39,0,50,1],  # 6
+  [4,2,-1,1,1632,6174,1568,-5000,0,113],  # 7
+  [4,1,0,0,8,23,28,0,25,1],  # 8
+  [4,1,1,0,7,17,17,0,25,1],  # 9
+  [4,2,1,-1,4,0,0,0,4,1],  # 10
+  [5,5,0,0,12,-1,-18,0,3000,1],  # 11
+  [5,2,0,-2,4,0,0,4,12,1],  # 12
+  [6,1,0,0,6,13,12,0,20,1],  # 13
+  [6,2,0,-1,4,0,0,0,8,1],  # 14
+  [7,1,-1,0,7,18,20,0,20,1],  # 15
+  [7,1,1,0,5,9,7,0,10,1],  # 16
+  [7,2,1,-1,4,0,0,-1,1,1],  # 17
+  [8,1,0,0,4,8,8,0,10,1],  # 18
+  [9,1,0,0,4,6,4,0,10,1]  # 19
+]:
+
+# 2. Verify fixed inputs or repeat the parameter search for IDs 01-05
+
+# Rows [k,i,order,j,m0,n0,d0,left,right,q]. Use u on the given open interval.
+# q>0: (m,n,d,c)=(m0,n0,d0,u)/q. If j<0 use (4,u,0,0).
+MakeSlice := proc(s)
+    global u;
+    if s[4]<0 then return [4,u,0,0] end if;
+    return [s[5]/s[10],s[6]/s[10],s[7]/s[10],u/s[10]]
+end proc:
+
+# Positive denominator clearing. Every call uses polynomials in u.
+pol := proc(f) local h;
+    h:=normal(f);
+    if not type(denom(h),posint) then error "nonconstant denominator" end if;
+    return numer(h)
+end proc:
+# Return the equalities, weak inequalities and strict inequalities.
+Cuts := proc(s,which)
+    local k,i,o,j,m,n,d,c,a,b,dis,e1,e2,e3,S0,P0,T0,L0,
+          f,D2,D3,D4,E0,J0,eq,ge,gt;
+    global u,z;
+    k,i,o,j:=op(1..4,s);
+    m,n,d,c:=op(MakeSlice(s));
+    a:=n/2; b:=-d;
+    dis:=m^2*a^2-4*a^3+4*m^3*b-18*m*a*b-27*b^2;
+    e1:=a*(m^2-2*a)+3*c;
+    e2:=a^2*(a^2+2*m*b)+2*a*c*(m^2-2*a)+3*c^2;
+    e3:=c*(c-a^2)^2+a*(m*c+a*b)^2;
+    S0:=m^2*c-(m*a+6*b)^2;
+    P0:=S0^2-m^3*(m*a+5*b)*(S0+3*b*(m*a+5*b));
+    L0:=S0-6*m^3*b;
+    T0:=L0^2-3*m^3*b*(3*m*a+19*b)^2;
+    f:=z^4+m*z^3+n*z^2+d*z+c;
+    D2:=3*m^2-8*n;
+    D3:=16*n*c-18*d^2-4*n^3+14*m*n*d-6*m^2*c+m^2*n^2-3*m^3*d;
+    D4:=discrim(f,z);
+    E0:=m^3-4*m*n+8*d;
+    J0:=16*a^3+27*d^2-18*m*a*d+(27*m^2-144*a)*c;
+    eq:=[]; ge:=[m]; gt:=[u-s[8],s[9]-u];
+    if m=0 then gt:=[op(gt),d] end if;
+    if i=1 then ge:=[op(ge),d,e3]; gt:=[op(gt),-dis]
+    elif i=2 then ge:=[op(ge),d,dis,e1,e2,e3]
+    elif i=3 then ge:=[op(ge),-m*a-3*b,e3]; gt:=[op(gt),b,c-a^2]
+    elif i=4 then ge:=[op(ge),P0,e3]; gt:=[op(gt),b,m*a+3*b,-2*m*a-5*b,S0]
+    elif i=5 then ge:=[op(ge),2*m*a+5*b,P0]; gt:=[op(gt),b,S0]
+    elif i=6 then ge:=[op(ge),T0]; gt:=[op(gt),b,a,-P0,L0]
+    else error "bad parameter class" end if;
+    if k=1 then gt:=[op(gt),D4,D3,D2]
+    elif k=2 then gt:=[op(gt),D4]; ge:=[op(ge),-[D3,D2][which]]
+    elif k=3 then gt:=[op(gt),-D4]
+    elif k=4 then
+        eq:=[D4]; gt:=[op(gt),D3];
+        if o=0 then gt:=[op(gt),-J0] else gt:=[op(gt),J0,o*E0] end if
+    elif k=5 then eq:=[D4]; gt:=[op(gt),-D3]
+    elif k=6 then eq:=[D4,D3,E0]; gt:=[op(gt),D2]
+    elif k=7 then eq:=[D4,D3]; gt:=[op(gt),D2,o*E0]
+    elif k=8 then eq:=[D4,D3]; gt:=[op(gt),-D2]
+    elif k=9 then eq:=[D4,D3,D2]
+    else error "bad root case" end if;
+    if j<0 then
+        eq:=[op(eq),d,c]; ge:=[op(ge),n];
+        if j=-2 then eq:=[op(eq),n-8] end if
+    else
+        gt:=[op(gt),d^2+c^2];
+        if j>0 then eq:=[op(eq),e3]; ge:=[op(ge),-a*c]
+        elif k<>2 and k<>8 then
+            if which=1 then gt:=[op(gt),e3] else gt:=[op(gt),a*c] end if
+        end if
+    end if;
+    return [map(pol,eq),map(pol,ge),map(pol,gt)]
+end proc:
+
+# SamplePoints returns isolating boxes. Prefer a nearby
+# integer if it passes every original sign test, and allow equality where required.
+InSlice := proc(L,v)
+    global u;
+    local e,g,h;
+    e,g,h:=op(eval(L,u=v));
+    return evalb(andmap(t->evalb(t=0),e) and min(op(g))>=0 and min(op(h))>0)
+end proc:
+mid := proc(B0,R0)
+    local V;
+    V:=rhs(BoxValues(B0,R0)[1]);
+    if type(V,list) then return (V[1]+V[2])/2 else return V end if
+end proc:
+SelectOne := proc(s)
+    global Ru,u;
+    local L,which,boxes,box0,bx,v,t;
+    for which from 1 to 2 do
+        L:=Cuts(s,which);
+        boxes:=RegularChains:-SamplePoints(op(L),[],Ru);
+        for box0 in boxes do
+            bx:=RefineBox(box0,10^(-14),Ru);
+            v:=mid(bx,Ru);
+            for t in [round(v),floor(v),ceil(v),v] do
+                if InSlice(L,t) then return [t,L,which] end if
+            end do
+        end do
+    end do;
+    error "no sample for %1",s
+end proc:
+
+# 3. Isolate simple roots and solve the repeated-root cases exactly
+
+# Images in the Poincare disc are obtained only after testing exact roots.
+# Root record = [unscaled slope, order in F, order in g, type code].
+TypeCode := proc(mult,j,axis,side,trans)
+    if axis then
+        if mult=3 then return "Ud3" else return "H2" end if
+    elif j>0 then
+        if mult<>1 or side<>-1 then error "unexpected common root" end if;
+        # The leading transverse sign is sign(g^(j))*(-sign(F'))^j.
+        if trans*(-side)^j<>1 then error "unexpected transverse sign" end if;
+        return "S1*"
+    elif trans<>1 then error "nonpositive transverse eigenvalue"
+    elif irem(mult,2)=0 then return cat("SN",mult)
+    elif side<0 then return cat("S",mult)
+    else return cat("U",mult)
+    end if
+end proc:
+AtRoot := proc(f,bx)
+    global z,Rz;
+    local h,j,v;
+    h:=f; j:=0;
+    while h<>0 do
+        v:=SignAtBox(pol(h),bx,Rz);
+        if v<>0 then return [j,v] end if;
+        h:=diff(h,z); j:=j+1
+    end do;
+    error "unexpected zero polynomial"
+end proc:
+RationalRows := proc(tup)
+    global z,Rz;
+    local m,n,d,c,f,g,f0,boxes,bx,bs,res,ff,gg,axis,v,kind;
+    m,n,d,c:=op(tup);
+    f:=z^4+m*z^3+n*z^2+d*z+c;
+    g:=z^3+m*z^2+n*z/2+d;
+    f0:=pol(normal(f/gcd(f,diff(f,z))));
+    boxes:=RegularChains:-SamplePoints([f0],[],[],[],Rz);
+    if nops(boxes)<>sturm(f0,z,-infinity,infinity) then error "root count" end if;
+    res:=[];
+    for bx in boxes do
+        bs:=RefineBox(bx,10^(-42),Rz);
+        ff:=AtRoot(f,bs); gg:=AtRoot(g,bs);
+        axis:=evalb(d=0 and c=0 and SignAtBox(z,bs,Rz)=0);
+        kind:=TypeCode(ff[1],gg[1],axis,ff[2],gg[2]);
+        v:=mid(bs,Rz);
+        res:=[op(res),[v,ff[1],gg[1],kind]]
+    end do;
+    return sort(res,(a,b)->evalb(a[1]<b[1]))
+end proc:
+
+# An integer root is certified by substitution. For the other simple roots
+# zeta(k) means the unique root of this row's F0 in (k,k+1).
+SimpleLabel:=proc(f,v)
+    global z;
+    local k;
+    k:=round(v);
+    if abs(v-k)<10^(-20) and eval(f,z=k)=0 then return sprintf("%d",k) end if;
+    k:=floor(v);
+    if eval(f,z=k)*eval(f,z=k+1)=0 or sturm(f,z,k,k+1)<>1 or
+       min(v-k,k+1-v)<=10^(-20) then error "uncertified interval %1",k end if;
+    return sprintf("zeta(%d)",k)
+end proc:
+ExactOrder:=proc(poly,r)
+    global z;
+    local v,j,sg;
+    v:=poly;
+    for j from 0 to degree(poly,z) do
+        sg:=signum(simplify(eval(v,z=r)));
+        if sg=1 or sg=-1 then return [j,sg] end if;
+        if sg<>0 then error "unresolved algebraic sign at %1",r end if;
+        v:=diff(v,z)
+    end do;
+    error "invalid polynomial"
+end proc:
+# For these fourteen quartics all irreducible factors have degree at most two.
+# Recover the monic product, including nonreal factors and their exponents.
+FactoredRows:=proc(tup)
+    global z;
+    local m,n,d,c,f,g,pair,F,deg,disc,vals,r,mult,v,fr,gr,kind,res,prod0,aux;
+    m,n,d,c:=op(tup);
+    f:=z^4+m*z^3+n*z^2+d*z+c;
+    g:=z^3+m*z^2+n*z/2+d;
+    if discrim(f,z)<>0 then error "expected a repeated root" end if;
+    res:=[]; prod0:=1; aux:=1;
+    for pair in factors(f)[2] do
+        F:=expand(pair[1]/lcoeff(pair[1],z));
+        mult:=pair[2]; deg:=degree(F,z);
+        if deg=1 then vals:=[-coeff(F,z,0)]
+        elif deg=2 then
+            disc:=discrim(F,z);
+            if disc<0 then aux:=aux*F^mult; next end if;
+            if disc=0 then error "factor is not square-free" end if;
+            v:=-coeff(F,z,1)/2;
+            vals:=[v-sqrt(disc)/2,v+sqrt(disc)/2]
+        else error "unexpected factor %1",F end if;
+        for r in vals do
+            fr:=ExactOrder(f,r); gr:=ExactOrder(g,r);
+            if fr[1]<>mult then error "incorrect exponent at %1",r end if;
+            kind:=TypeCode(mult,gr[1],evalb(d=0 and c=0 and r=0),fr[2],gr[2]);
+            res:=[op(res),[r,mult,gr[1],kind]];
+            prod0:=prod0*(z-r)^mult
+        end do
+    end do;
+    if simplify(expand(f-aux*prod0))<>0 then error "factorization mismatch" end if;
+    return sort(res,(a,b)->evalb(signum(simplify(a[1]-b[1]))=-1))
+end proc:
+ExactLabel:=proc(r)
+    if type(r,rational) then return sprintf("%a",r)
+    elif simplify(r+2+sqrt(2))=0 then return "-2-sqrt(2)"
+    elif simplify(r+2-sqrt(2))=0 then return "-2+sqrt(2)"
+    else error "unexpected exact root %1",r end if
+end proc:
+
+# Verify the distribution of multiplicities, the ordering and the common slope.
+CheckRow := proc(s,roots)
+    local k,i,o,j,mults,t,expected,shared,pattern;
+    k,i,o,j:=op(1..4,s);
+    pattern:=[[1,1,1,1],[],[1,1],[1,1,2],[2],[2,2],[1,3],[],[4]];
+    mults:=[seq(t[2],t in roots)];
+    if sort([op(mults)])<>pattern[k] then error "failed multiplicities %1",s end if;
+    if k=4 and mults[2+o]<>2 then error "double root order" end if;
+    if k=7 and mults[(3+o)/2]<>3 then error "triple root order" end if;
+    shared:=[seq(t[3],t in roots)];
+    if j>=0 then
+        expected:=[0$nops(roots)];
+        if j>0 then expected[nops(roots)-1]:=j end if;
+        if shared<>expected then error "failed common root order %1, %2",s,shared end if
+    elif roots[-1][4]<>piecewise(k=7,"Ud3","H2") then error "axis" end if;
+    return true
+end proc:
+
+# 4. Independent algebraic audit. An isolating midpoint only locates a test
+# interval. Sturm counts certify that it contains precisely one real zero
+# of the square-free quartic. GCD tests with derivatives recover each order.
+DistinctReal:=proc(f)
+    global z;
+    local sf;
+    sf:=normal(f/gcd(f,diff(f,z)));
+    return sturm(numer(sf),z,-infinity,infinity)
+end proc:
+OrderViaGcd:=proc(sf,poly,lo,hi)
+    global z;
+    local j,v,fac;
+    v:=poly;
+    for j from 0 to degree(poly,z) do
+        fac:=gcd(sf,v);
+        if degree(fac,z)=0 or sturm(fac,z,lo,hi)=0 then return j end if;
+        v:=diff(v,z)
+    end do;
+    error "invalid derivative chain"
+end proc:
+AuditTuple:=proc(tup,roots,k)
+    global z;
+    local m,n,d,c,f,g,sf,sgn,r,lo,hi,prev;
+    m,n,d,c:=op(tup);
+    f:=numer(normal(z^4+m*z^3+n*z^2+d*z+c));
+    g:=numer(normal(z^3+m*z^2+n*z/2+d));
+    sf:=quo(f,gcd(f,diff(f,z)),z);
+    sgn:=piecewise(k<=2,1,k=3,-1,0);
+    if signum(discrim(f,z))<>sgn or DistinctReal(f)<>nops(roots) then
+        error "quartic audit failed for %1",tup
+    end if;
+    prev:=-infinity;
+    for r in roots do
+        if type(r[1],rational) then
+            lo:=r[1]-10^(-20); hi:=r[1]+10^(-20)
+        else
+            # The two irrational real roots on the repeated-root rows are in ID 10.
+            if signum(r[1]+2)=-1 then lo:=-7/2; hi:=-3
+            else lo:=-1; hi:=-1/2 end if;
+            if signum(r[1]-lo)<>1 or signum(hi-r[1])<>1 then error "radical interval" end if
+        end if;
+        if not type(lo,rational) or lo<=prev or
+           eval(sf,z=lo)*eval(sf,z=hi)=0 or sturm(sf,z,lo,hi)<>1 then
+            error "could not certify ordered root interval for %1",tup
+        end if;
+        if OrderViaGcd(sf,f,lo,hi)<>r[2] or OrderViaGcd(sf,g,lo,hi)<>r[3] then
+            error "order mismatch for %1 at %2",tup,r[1]
+        end if;
+        prev:=hi
+    end do;
+    return NULL
+end proc:
+
+# 5. Restore the parameters and compute the disc coordinates
+
+Params:=table(): Seeds:=table(): Portrait:=table(): Counts:=table():
+Zlabels:=table(): Quartics:=table():
+RunRow := proc(id,mode::string)
+    global u,z,spec,Seeds,Params,Portrait,Counts,printed_u,Zlabels,Quartics;
+    local s,chosen,v,L,raw,roots,m,n,d,c,tt,bb,rr,xx,yy,out,h,f;
+    s:=spec[id];
+    if id<=5 and mode="select" then
+        chosen:=SelectOne(s); v:=chosen[1]; L:=chosen[2];
+        if v<>printed_u[id] then
+            error "ID %1: selection gave %2 instead of %3. Use fixed mode for Table 1",id,v,printed_u[id]
+        end if
+    else
+        # Replay the exact tuple and test both alternatives of the slice.
+        v:=printed_u[id]; L:=Cuts(s,1);
+        if not InSlice(L,v) then L:=Cuts(s,2) end if
+    end if;
+    if not InSlice(L,v) then error "parameter condition %1",id end if;
+    raw:=eval(MakeSlice(s),u=v);
+    m,n,d,c:=op(raw);
+    f:=z^4+m*z^3+n*z^2+d*z+c;
+    Quartics[id]:=factor(f);
+    if id<=5 then
+        if discrim(f,z)=0 then error "expected a square-free quartic" end if;
+        roots:=RationalRows(raw);
+        Zlabels[id]:=[seq(SimpleLabel(f,h[1]),h in roots)]
+    else
+        roots:=FactoredRows(raw);
+        Zlabels[id]:=[seq(ExactLabel(h[1]),h in roots)]
+    end if;
+    CheckRow(s,roots);
+    AuditTuple(raw,roots,s[1]);
+    bb:=surd(d,3);
+    # Section 7.3: tt is t_sc, bb is beta_0, and the slope is r=tt*z.
+    # Table IDs 01-19 label the integer CSV keys 1-19. The type subscript is the order in F0.
+    tt:=2/(m+sqrt(m^2+4*bb^2));
+    Seeds[id]:=raw;
+    Params[id]:=[tt^2*n/2,tt*bb,tt^4*c];
+    Counts[id]:=2*nops(roots);
+    out:=[];
+    for h in roots do
+        rr:=evalf(tt*h[1]);
+        yy:=evalf(1/sqrt(1+rr^2)); xx:=evalf(rr*yy);
+        out:=[op(out),[h[4],h[2],h[3],rr,xx,yy,-xx,-yy]]
+    end do;
+    Portrait[id]:=out;
+    return NULL
+end proc:
+
+# Test the fixed representative against all six classes on the same slice.
+ClassesAt := proc(s,v)
+    local i,h,classes;
+    classes:=[];
+    for i to 6 do
+        h:=subsop(2=i,s);
+        if InSlice(Cuts(h,1),v) or InSlice(Cuts(h,2),v) then
+            classes:=[op(classes),i]
+        end if
+    end do;
+    return classes
+end proc:
+# Table 1 inputs. The first five also serve as references in selection mode.
+# MakeSlice rescales u or uses it as n on the exceptional axis.
+printed_u := [24,-56,1796,265,490,18,-3087,12,6,2,2106,8,4,4,8,2,0,4,1]:
+
+# 6. Inspect a row or export data for phase portraits
+
+# Allowed lists the classes proved attainable in Section 7.3 for each
+# root case and ordered portrait. The sample checks establish membership
+# only for the 19 selected representatives, one per key.
+# Empty lists in cases 2 and 8 denote the repelling circle at infinity.
+Allowed := table():
+Allowed[1,["S1","U1","S1","U1"]]:=[1,2]:
+Allowed[1,["S1","U1","S1*","U1"]]:=[2]:
+Allowed[2,[]]:=[1,2,3,4,5,6]:
+Allowed[3,["S1","U1"]]:=[1,2,3,4,5,6]:
+Allowed[3,["S1*","U1"]]:=[1,2,3,4]:
+Allowed[4,["SN2","S1","U1"]]:=[1,2]:
+Allowed[4,["SN2","S1*","U1"]]:=[2]:
+Allowed[4,["S1","SN2","U1"]]:=[1]:
+Allowed[4,["S1","U1","SN2"]]:=[1,2]:
+Allowed[4,["S1","U1","H2"]]:=[2]:
+Allowed[5,["SN2"]]:=[1,2,3,4,5,6]:
+Allowed[5,["H2"]]:=[1,2]:
+Allowed[6,["SN2","SN2"]]:=[1,2]:
+Allowed[6,["SN2","H2"]]:=[2]:
+Allowed[7,["S3","U1"]]:=[1]:
+Allowed[7,["S1","U3"]]:=[1]:
+Allowed[7,["S1*","Ud3"]]:=[2]:
+Allowed[8,[]]:=[1]:
+Allowed[9,["SN4"]]:=[1]:
+OrderedTypes := proc(id)
+    global Portrait;
+    local pt;
+    return [seq(pt[1],pt in Portrait[id])]
+end proc:
+AllowedText := proc(id)
+    global Allowed,spec;
+    local i;
+    return StringTools:-Join([seq(cat("C",i),i in Allowed[spec[id][1],OrderedTypes(id)])],"|")
+end proc:
+
+# Branch codes in the CSV distinguish ordinary, shared and exceptional roots. P is a hyperbolic repelling circle.
+CaseTag := proc(id)
+    global spec;
+    local k,o;
+    k:=spec[id][1]; o:=spec[id][3];
+    if k=4 then return ["4L","4M","4R"][o+2] end if;
+    if k=7 then return ["7-","7+"][(3+o)/2] end if;
+    return convert(k,string)
+end proc:
+BranchTag := proc(id)
+    global spec,Counts;
+    local j;
+    j:=spec[id][4];
+    if Counts[id]=0 then return "P" end if;
+    if j<0 then return "Z" end if;
+    if j>0 then return "s" end if;
+    return "o"
+end proc:
+# Exact vector field in the original normalized variables, without rounding.
+Field := proc(id::posint,xx,yy)
+    global Params;
+    local a,b,c;
+    a,b,c:=op(Params[id]);
+    return [yy*(1+a*xx^2+c*yy^2), -xx^3-(1-b^2)*xx^2*yy-a*xx*yy^2-b^3*yy^3]
+end proc:
+ShowSample := proc(id::posint)
+    global spec,Seeds,Params,Portrait,Counts,Zlabels,Quartics;
+    local pt;
+    printf("ID %d  Yang %s  sample C%d  admissible %s  branch %s  N=%d\n",id,CaseTag(id),spec[id][2],AllowedText(id),BranchTag(id),Counts[id]);
+    printf("Seed = %a\nExact (A,B,C) = %a\n",Seeds[id],Params[id]);
+    printf("F0 = %a\nExact real z in order = %a\n",Quartics[id],Zlabels[id]);
+    printf("Finite equilibrium (0,0): stable nilpotent focus\n");
+    if Counts[id]=0 then printf("Hyperbolic repelling periodic orbit at infinity\n") end if;
+    for pt in Portrait[id] do
+        printf("%s  r=%.20g  (+)=(%.20g,%.20g)  (-)=(%.20g,%.20g)\n",pt[1],op(4..8,pt))
+    end do;
+    return NULL
+end proc:
+# Preserve fields 1-46 and append the four exact root descriptors of Table 1.
+# Each slot is a number, a radical, a row-specific zeta(k), or blank.
+CsvLine := proc(id::nonnegint)
+    global spec,Seeds,Params,Portrait,Counts,Zlabels;
+    local h,i,x,pt;
+    if id=0 then
+        h:="id,Yang_case,sample_condition,admissible_conditions,branch,N,A,B,C,finite_equilibrium";
+        for i to 4 do
+            h:=cat(h,sprintf(",type%d,mF%d,mg%d,r%d,xplus%d,yplus%d,xminus%d,yminus%d",i,i,i,i,i,i,i,i))
+        end do;
+        return cat(h,",m_exact,n_exact,d_exact,c_exact,z1_exact,z2_exact,z3_exact,z4_exact")
+    end if;
+    h:=sprintf("%d,%s,C%d,%s,%s,%d",id,CaseTag(id),spec[id][2],AllowedText(id),BranchTag(id),Counts[id]);
+    for x in Params[id] do h:=cat(h,sprintf(",%.30g",evalf(x))) end do;
+    h:=cat(h,",stable_nilpotent_focus_at_origin");
+    for i to 4 do
+        if i<=nops(Portrait[id]) then
+            pt:=Portrait[id][i];
+            h:=cat(h,sprintf(",%s,%d,%d",pt[1],pt[2],pt[3]));
+            for x in pt[4..8] do h:=cat(h,sprintf(",%.30g",x)) end do
+        else
+            h:=cat(h,",,,,,,,,")
+        end if
+    end do;
+    for x in Seeds[id] do h:=cat(h,sprintf(",%a",x)) end do;
+    for i to 4 do
+        h:=cat(h,",");
+        if i<=nops(Zlabels[id]) then h:=cat(h,Zlabels[id][i]) end if
+    end do;
+    return h
+end proc:
+ExportSamples := proc(path::string)
+    global spec;
+    local fd,id;
+    fd:=fopen(path,WRITE,TEXT);
+    try
+        for id from 0 to nops(spec) do fprintf(fd,"%s\n",CsvLine(id)) end do
+    finally
+        fclose(fd)
+    end try;
+    return path
+end proc:
+
+# Additional checks on the shared slope -1. These do not replace any table ID.
+CheckSharedOrders:=proc()
+    global z;
+    local lam,h,disc,tup,j,k,row,roots,ell0;
+    h:=z^3+(1+lam)*z^2+(1+3*lam)*z-1-2*lam;
+    disc:=discrim(h,z);
+    if expand((z+1)*h-z*(z+1)^2*(z+lam)-(1+2*lam)*(z^2-1))<>0 or
+       expand(disc-(17*lam^4-164*lam^3-356*lam^2-224*lam-44))<>0 or
+       sturm(disc,lam,0,infinity)<>1 or eval(disc,lam=11)>=0 or
+       eval(disc,lam=12)<=0 then error "shared-slope transition" end if;
+    for ell0 in [1,2,12] do
+        tup:=[2+ell0,2+4*ell0,ell0,-1-2*ell0];
+        j:=piecewise(ell0=1,3,2);
+        k:=piecewise(ell0=12,1,3);
+        row:=[k,2,0,j,op(1..3,tup),-40,0,1];
+        if not InSlice(Cuts(row,1),tup[4]) then error "C2 slice %1",tup end if;
+        roots:=RationalRows(tup);
+        CheckRow(row,roots);
+        AuditTuple(tup,roots,k);
+        if abs(roots[-2][1]+1)>10^(-20) or roots[-1][1]<=0 or
+           roots[-2][4]<>"S1*" or roots[-1][4]<>"U1" then error "shared order %1",j end if
+    end do;
+    printf("Shared orders 2 and 3 checked. Unique transition in (11,12).\n")
+end proc:
+
+# Proposition 5(b), identity (56). Eliminate a and b using t0 and -R.
+CheckDulacGap:=proc()
+    local p,t0,R,a,b,cstar;
+    a:=t0*(t0-p);
+    b:=R*(t0-R)*(t0+R-p);
+    cstar:=a*t0^2-b*t0;
+    if expand(-R^3+p*R^2+a*R-b)<>0 or
+       normal(a*R^2-cstar-b*t0*(R^2-a)/(R*(t0+R-p)))<>0 then
+        error "Dulac gap identity (56) failed"
+    end if;
+    return NULL
+end proc:
+
+# Theorem 2, the endpoint p*A = -3*b of the exact sector.
+# Work before the positive scaling of Section 7.3. No table ID is added.
+CheckSectorBoundary:=proc()
+    global z;
+    local m,n,d,aa,b,c,g,h,f,Q,e,common,ns,dh,row,cl,sgn;
+    m,n,d:=5,-120,-100;
+    aa:=-n/2; b:=-d;
+    g:=z^3+m*z^2-aa*z-b;
+    Q:=z^2-5*z-10;
+    if m*aa<>3*b or expand(g-(z+10)*Q)<>0 or
+       sturm(Q,z,-2,0)<>1 or sturm(Q,z,5,7)<>1 then
+        error "unexpected g0 on the sector boundary"
+    end if;
+    # Both roots of Q have |z|<7, so h0 is positive there for all three c.
+    for c in [5999,6000,6001] do
+        h:=c-aa*z^2; f:=expand(z*g+h);
+        if c<=aa^2 or c<=49*aa then error "unexpected h0 bound" end if;
+        e:=c*(c-aa^2)^2-aa*(m*c-aa*b)^2;
+        dh:=eval(h,z=-10); sgn:=signum(dh);
+        ns:=`if`(dh<0,2,0);
+        if e<>resultant(g,h,z) or signum(e)<>sgn or
+           dh<>c-6000 or ns<>`if`(c=5999,2,0) then
+            error "sector endpoint sign or equilibrium count at c=%1",c
+        end if;
+        common:=gcd(g,f); common:=expand(common/lcoeff(common,z));
+        if c=6000 then
+            if common<>z+10 or eval(diff(f,z),z=-10)<>-200 or
+               eval(diff(g,z),z=-10)<=0 then error "expected simple shared root -10" end if
+        elif common<>1 then error "unexpected shared root at c=%1",c end if;
+        row:=[3,3,0,`if`(c=6000,1,0),m,n,d,5998,6002,1];
+        cl:=ClassesAt(row,c);
+        if cl<>`if`(c=5999,[],[3]) then error "C3 boundary membership at c=%1",c end if;
+        printf("C3 endpoint c=%d, sign(E3)=%d, nonzero equilibria=%d, gcd=%a, classes=%a\n",
+               c,sgn,ns,common,cl)
+    end do;
+    return NULL
+end proc:
+
+# Print the table entries and their polynomial certificates.
+TableDisplay:=proc()
+    global spec,Seeds,Portrait,Counts,Quartics,Zlabels;
+    local id,pt,j;
+    for id to nops(spec) do
+        printf("%02d %s C%d N=%d %a  F0=%a\n",id,CaseTag(id),spec[id][2],
+               Counts[id],Seeds[id],Quartics[id]);
+        for j to nops(Portrait[id]) do
+            pt:=Portrait[id][j];
+            printf("   z=%s %s  p+=(%.4f,%.4f)\n",Zlabels[id][j],pt[1],pt[5],pt[6])
+        end do;
+        if Counts[id]=0 then printf("   Hyperbolic repelling circle\n") end if
+    end do
+end proc:
+
+# Independent checks of the common factors and the exceptional local types.
+# Each slot is [exact z, order in F0, order in g0, type].
+CheckTableBoundary:=proc()
+    global Seeds,Portrait,Counts,Zlabels,spec,z;
+    local id,m,n,d,c,f,g,h,q,common,expected,j,rec,totals,counts0,ns,nt;
+    expected:=table([2=[["-1",1,1,"S1*"]],5=[["-7",1,1,"S1*"]],
+        7=[["-1",1,1,"S1*"]],10=[["0",2,1,"H2"]],12=[["0",2,1,"H2"]],
+        14=[["0",2,1,"H2"]],17=[["-4",1,1,"S1*"],["0",3,2,"Ud3"]]]);
+    counts0:=[0$5]; ns:=0; nt:=0;
+    for id to nops(spec) do
+        m,n,d,c:=op(Seeds[id]);
+        f:=z^4+m*z^3+n*z^2+d*z+c; g:=z^3+m*z^2+n*z/2+d;
+        h:=gcd(f,g); h:=expand(h/lcoeff(h,z));
+        common:=[]; q:=1;
+        for j to nops(Portrait[id]) do
+            rec:=Portrait[id][j];
+            if rec[3]>0 then
+                common:=[op(common),[Zlabels[id][j],rec[2],rec[3],rec[1]]]
+            end if
+        end do;
+        if assigned(expected[id]) then
+            if common<>expected[id] then error "shared orders or type for ID %1",id end if;
+            for rec in common do
+                q:=q*(z-sscanf(rec[1],"%d")[1])^min(rec[2],rec[3])
+            end do;
+            ns:=ns+1; nt:=nt+nops(common)
+        elif common<>[] then error "unexpected shared root for ID %1",id end if;
+        if expand(q-h)<>0 then error "common factor mismatch for ID %1",id end if;
+        totals:=DistinctReal(f);
+        if Counts[id]<>2*totals then error "antipode count for ID %1",id end if;
+        counts0[totals+1]:=counts0[totals+1]+1
+    end do;
+    if counts0<>[2,3,7,5,2] or ns<>7 or nt<>8 then error "Table 1 totals" end if;
+    printf("Rows for N = 0, 2, 4, 6, 8: %a. Shared real roots: %d in %d rows.\n",counts0,nt,ns)
+end proc:
+
+# A failed check must stop the run before export or the completion marker.
+RunSamples:=proc(mode::string:="fixed")
+    global spec,u,Seeds,Params,Counts,printed_u,Allowed;
+    local idx,key0,Seen,ii,byClass,sampled,cls,l;
+    if not member(mode,{"fixed","select"}) then error "choose fixed or select" end if;
+    printf("Table 1 parameter mode: %s\n",mode);
+    if nops(spec)<>19 then error "expected 19 slices" end if;
+    CheckSharedOrders();
+    CheckDulacGap();
+    CheckSectorBoundary();
+    for idx to nops(spec) do
+        RunRow(idx,mode);
+    end do;
+    for idx to nops(spec) do
+        if Seeds[idx]<>eval(MakeSlice(spec[idx]),u=printed_u[idx]) then
+            error "ID %1: representative differs from the exact entry in Table 1",idx
+        end if;
+        if ClassesAt(spec[idx],printed_u[idx])<>[spec[idx][2]] then
+            error "ID %1: incorrect or ambiguous parameter class",idx
+        end if
+    end do;
+    Seen := {};
+    for idx to nops(spec) do
+        key0:=[spec[idx][1],OrderedTypes(idx)];
+        if member(key0,Seen) then error "Duplicate portrait in ID %1",idx end if;
+        if not assigned(Allowed[op(key0)]) then error "Unknown portrait in ID %1",idx end if;
+        if not member(spec[idx][2],Allowed[op(key0)]) then error "Wrong sample class in ID %1",idx end if;
+        Seen:=Seen union {key0}
+    end do;
+    if Seen<>{indices(Allowed)} or nops({seq(Seeds[ii],ii=1..nops(spec))})<>nops(spec) then
+        error "A portrait is missing or a sample is repeated"
+    end if;
+    # Count class incidences in the corollary separately from selected samples.
+    byClass := [0$6]: sampled := [0$6];
+    for idx to nops(spec) do
+        for cls in Allowed[spec[idx][1],OrderedTypes(idx)] do
+            byClass[cls]:=byClass[cls]+1
+        end do;
+        cls:=spec[idx][2];
+        sampled[cls]:=sampled[cls]+1
+    end do;
+    if byClass<>[14,14,4,4,3,3] or sampled<>[9,6,1,1,1,1] then
+        error "Check the class counts against Corollary 1 and Table 1"
+    end if;
+    printf("Corollary 1: %d portrait-class pairs, counts %a.\n",add(byClass),byClass);
+    printf("Table 1: %d samples, counts %a. One per root case and ordered portrait.\n",nops(Seen),sampled);
+    CheckTableBoundary();
+    TableDisplay();
+    if add(Counts[l],l=1..nops(spec))<>80 or
+       nops(select(x->evalb(x=0),[seq(Counts[l],l=1..nops(spec))]))<>2 then
+        error "unexpected portrait totals"
+    end if;
+    printf("Checked 19 samples, 40 pairs and 2 repelling circles.\n");
+    ExportSamples("Corollary1_Samples.csv");
+    printf("Exported the 19 checked rows to %s/Corollary1_Samples.csv.\n",currentdir());
+    printf("DRAFT_SAMPLES_OK\n")
+end proc:
+RunSamples("fixed"):
